@@ -62,6 +62,10 @@ def test_to_lower_camel(input_str, expected):
     assert to_lower_camel(input_str) == expected
 
 
+def test_to_lower_camel_empty_string():
+    assert to_lower_camel("") == ""
+
+
 @pytest.mark.parametrize(
     "input_str, expected",
     [
