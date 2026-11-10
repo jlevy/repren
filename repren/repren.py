@@ -803,6 +803,8 @@ def _capitalize(word: str) -> str:
 
 def to_lower_camel(name: str) -> str:
     _, words = _split_name(name)
+    if not words:
+        return ""
     return words[0].lower() + "".join(_capitalize(word) for word in words[1:])
 
 
