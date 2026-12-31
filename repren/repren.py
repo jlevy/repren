@@ -912,24 +912,30 @@ def transform_file(
     global _tally
     changed = False
     if transform:
-        orig_path = source_path + orig_suffix
-        temp_path = dest_path + temp_suffix
-        # TODO: This will create a directory even in dry_run mode, but perhaps that's acceptable.
-        # https://github.com/jlevy/repren/issues/6
-        make_parent_dirs(temp_path)
-        perms = os.stat(source_path).st_mode & 0o777
-        with open(source_path, "rb") as stream_in:
-            with os.fdopen(os.open(temp_path, os.O_WRONLY | os.O_CREAT, perms), "wb") as stream_out:
+        if dry_run:
+            # In dry-run mode, discard output to avoid creating parent dirs or temp files.
+            with open(source_path, "rb") as stream_in, open(os.devnull, "wb") as stream_out:
                 counts = transform_stream(transform, stream_in, stream_out, by_line=by_line)
-
-        # All the above happens in dry-run mode so we get tallies.
-        # Important: We don't modify original file until the above succeeds without exceptions.
-        if not dry_run and (dest_path != source_path or counts.found > 0):
-            move_file(source_path, orig_path, clobber=True)
-            move_file(temp_path, dest_path, clobber=False)
         else:
-            # If we're in dry-run mode, or if there were no changes at all, just forget the output.
-            os.remove(temp_path)
+            orig_path = source_path + orig_suffix
+            temp_path = dest_path + temp_suffix
+            # TODO: This can create an empty directory if the file has no changes.
+            # https://github.com/jlevy/repren/issues/6
+            make_parent_dirs(temp_path)
+            perms = os.stat(source_path).st_mode & 0o777
+            with open(source_path, "rb") as stream_in:
+                with os.fdopen(
+                    os.open(temp_path, os.O_WRONLY | os.O_CREAT, perms), "wb"
+                ) as stream_out:
+                    counts = transform_stream(transform, stream_in, stream_out, by_line=by_line)
+
+            # Important: We don't modify original file until the above succeeds without exceptions.
+            if dest_path != source_path or counts.found > 0:
+                move_file(source_path, orig_path, clobber=True)
+                move_file(temp_path, dest_path, clobber=False)
+            else:
+                # If there were no changes at all, just forget the output.
+                os.remove(temp_path)
 
         _tally.files += 1
         if counts.found > 0:

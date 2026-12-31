@@ -1207,3 +1207,36 @@ class TestSortDropOverlaps:
         assert result[0][1] == b"A"
         assert result[1][1] == b"B"
         assert result[2][1] == b"C"
+
+
+def test_dry_run_renames_does_not_create_parent_dirs(tmp_path):
+    """--dry-run with --renames must not create destination parent directories."""
+    import sys
+
+    source_dir = tmp_path / "foo"
+    source_dir.mkdir()
+    source_file = source_dir / "file.txt"
+    source_file.write_text("foo content\n")
+    dest_dir = tmp_path / "bar"
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "repren/repren.py",
+            "--from",
+            "foo",
+            "--to",
+            "bar",
+            "--full",
+            "--dry-run",
+            str(source_file),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert source_file.exists()
+    assert not dest_dir.exists()
+    assert "Would have changed 1 files" in result.stdout + result.stderr
+
