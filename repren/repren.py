@@ -1734,6 +1734,8 @@ def _run_cli() -> None:
             parser.error("can't specify --dry-run on stdin; give filename arguments")
         if json_mode:
             parser.error("can't specify --format json on stdin; give filename arguments")
+        if sys.stdin.isatty():
+            parser.error("no paths provided and stdin is a terminal; run with --help for usage")
         transform = lambda contents: multi_replace(contents, patterns, log=log)
         transform_stream(transform, sys.stdin.buffer, sys.stdout.buffer, by_line=by_line)
 
