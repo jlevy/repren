@@ -1207,3 +1207,48 @@ class TestSortDropOverlaps:
         assert result[0][1] == b"A"
         assert result[1][1] == b"B"
         assert result[2][1] == b"C"
+
+
+def test_stdin_tty_errors_without_paths(monkeypatch, capsys):
+    """Refuse to read from stdin when no paths are given and stdin is a TTY."""
+    import io
+    import sys
+
+    from repren.repren import _run_cli
+
+    class FakeTTY(io.TextIOWrapper):
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr(sys, "argv", ["repren", "--from", "foo", "--to", "bar"])
+    monkeypatch.setattr(sys, "stdin", FakeTTY(io.BytesIO(b"foo\n")))
+
+    with pytest.raises(SystemExit) as exc_info:
+        _run_cli()
+
+    assert exc_info.value.code == 2
+    assert "no paths provided and stdin is a terminal" in capsys.readouterr().err
+
+
+def test_stdin_pipe_still_works_without_paths(monkeypatch):
+    """Reading from piped stdin without paths continues to work normally."""
+    import io
+    import sys
+
+    from repren.repren import _run_cli
+
+    class FakePipeIn(io.TextIOWrapper):
+        def isatty(self):
+            return False
+
+    out_buf = io.BytesIO()
+    out_stream = io.TextIOWrapper(out_buf)
+
+    monkeypatch.setattr(sys, "argv", ["repren", "--from", "foo", "--to", "bar"])
+    monkeypatch.setattr(sys, "stdin", FakePipeIn(io.BytesIO(b"hello foo\n")))
+    monkeypatch.setattr(sys, "stdout", out_stream)
+
+    _run_cli()
+    out_stream.flush()
+
+    assert out_buf.getvalue() == b"hello bar\n"
